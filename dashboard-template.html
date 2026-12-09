@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Freeze Monitor</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --wash: rgba(11,11,11,0.045);
+  --good: #0ca30c;
+  --good-text: #006300;
+  --critical: #d03b3b;
+  --warning: #fab219;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface-1: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --wash: rgba(255,255,255,0.06);
+    --good-text: #0ca30c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface-1: #1a1a19;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255,255,255,0.10);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --wash: rgba(255,255,255,0.06);
+  --good-text: #0ca30c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 20px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+.sub { color: var(--text-secondary); margin: 0 0 14px; }
+.muted { color: var(--text-muted); }
+.status { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 30px; font-weight: 600; margin: 4px 0 2px; }
+.tile.hero .value { font-size: 48px; line-height: 1.1; }
+.tile .note { color: var(--text-muted); font-size: 12.5px; }
+.delta-good { color: var(--good-text); }
+.delta-bad { color: var(--critical); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-secondary); font-size: 13px; margin: 2px 0 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.sw.ring { background: transparent; border: 2px solid var(--text-muted); border-radius: 50%; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 4px 0 14px; }
+select, button { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--axis); border-radius: 8px; padding: 5px 10px; }
+label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); cursor: pointer; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--text-muted); font: 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+svg text.ink { fill: var(--text-secondary); }
+svg text.strong { fill: var(--text-primary); font-weight: 600; }
+.chart-title { font-size: 13px; color: var(--text-secondary); margin: 14px 0 4px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 12.5px; }
+td.num, th.num { text-align: right; padding-right: 16px; }
+.kind { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.procs { color: var(--text-muted); font-size: 12.5px; }
+tr.harmless td { color: var(--text-muted); }
+details summary { cursor: pointer; color: var(--text-secondary); margin-top: 10px; }
+tr.off td { color: var(--text-muted); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 6px; }
+.stat .label { color: var(--text-secondary); font-size: 13px; }
+.stat .value { font-size: 22px; font-weight: 600; margin: 2px 0 0; }
+.stat .note { color: var(--text-muted); font-size: 12.5px; }
+.meter { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; background: var(--series-1); vertical-align: middle; }
+.path { color: var(--text-muted); font-size: 12px; word-break: break-all; }
+@media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } }
+.tip {
+  position: fixed; pointer-events: none; z-index: 10; max-width: 320px;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none;
+}
+.tip b { font-weight: 600; }
+.tip .row { display: flex; justify-content: space-between; gap: 16px; }
+.tip .row span:last-child { font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+ul.changes { margin: 0; padding-left: 18px; }
+ul.changes li { margin: 4px 0; }
+dl.kinds { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dl.kinds dt { font-weight: 600; } dl.kinds dd { margin: 0; color: var(--text-secondary); }
+footer { color: var(--text-muted); font-size: 12.5px; margin-top: 8px; }
+@media (max-width: 860px) { .tiles { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .tiles { grid-template-columns: 1fr; } .tile.hero .value { font-size: 40px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>PC freeze monitor</h1>
+      <div class="muted" id="updated"></div>
+    </div>
+    <div id="status"></div>
+  </header>
+  <div class="filters">
+    <label class="check"><input type="checkbox" id="skipCpu" checked> Leave out freezes during heavy CPU load (games and other demanding programs). They still appear, greyed out, in the day table.</label>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <h2>Did the fixes work?</h2>
+    <p class="sub">Freezes per 10 hours the PC was on, for each stretch between the changes we made. Lower is better.</p>
+    <div id="periods"></div>
+  </section>
+
+  <section class="card">
+    <h2>Freezes per day</h2>
+    <p class="sub">Only real freezes. Hiccups right after waking from sleep, account switches and single apps are left out. The hours under each day are how long the monitor was recording.</p>
+    <div class="legend" id="dayLegend"></div>
+    <div class="scroll"><div id="daily"></div></div>
+    <details><summary>Show as table</summary><div id="dailyTable"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>One day in detail</h2>
+    <div class="filters">
+      <label>Day <select id="daySel"></select></label>
+      <label class="check"><input type="checkbox" id="showHarmless"> Also show harmless events (waking from sleep, one app hanging, account switches)</label>
+    </div>
+    <div class="legend" id="detailLegend"></div>
+    <div id="detail"></div>
+    <h2 style="margin-top:22px">Events that day</h2>
+    <div class="scroll"><div id="eventTable"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>What starts when you sign in</h2>
+    <p class="sub">The first 5 minutes after each sign-in or wake from sleep: how long the PC stayed busy and which programs used the CPU and the drives.</p>
+    <div class="filters" id="runFilters"><label>Moment <select id="runSel"></select></label></div>
+    <div id="runSummary"></div>
+    <div id="runChart"></div>
+    <div class="scroll"><div id="runTable"></div></div>
+    <div id="runChanges"></div>
+    <details><summary>All startup items right now</summary>
+      <p class="sub" style="margin-top:8px">Startup programs can be switched off in Task Manager → Autostart apps. Windows' own services are not listed.</p>
+      <div class="scroll" id="startupList"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>Changes we made</h2>
+    <ul class="changes" id="changes"></ul>
+  </section>
+
+  <section class="card">
+    <h2>What the freeze types mean</h2>
+    <dl class="kinds">
+      <dt>PC stuck</dt><dd>Windows stopped running programs for over 1.5 seconds. This is the freeze you feel: the mouse moves, but clicks do nothing.</dd>
+      <dt>Writes held</dt><dd>Saving to drive C: was held up for more than half a second, while the drive itself was fast. Usually something inside Windows, such as a shadow copy.</dd>
+      <dt>Drive slow</dt><dd>The drive itself took more than 0.2 seconds to answer. If this keeps happening on C:, the SSD or its firmware is suspect.</dd>
+      <dt>Harmless</dt><dd>Hiccups in the first minutes after waking from sleep, while switching accounts, or when only one app or the taskbar hangs. Shown in grey when switched on above.</dd>
+    </dl>
+  </section>
+  <footer>Double-click “PC Freeze Dashboard” on the desktop to refresh this page with the latest data. Everything stays on this PC.</footer>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const KINDS = {
+  stall: { label: 'PC stuck', color: 'var(--series-1)' },
+  write: { label: 'Writes held', color: 'var(--series-2)' },
+  disk:  { label: 'Drive slow', color: 'var(--series-3)' },
+};
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const pad2 = n => String(n).padStart(2, '0');
+const d = s => new Date(s);
+const fmtTime = t => `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+const fmtTimeS = t => `${fmtTime(t)}:${pad2(t.getSeconds())}`;
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDay = t => `${WD[t.getDay()]} ${t.getDate()} ${MO[t.getMonth()]}`;
+const fmtDT = t => `${fmtDay(t)}, ${fmtTime(t)}`;
+const fmtSecs = ms => ms >= 60000 ? `${(ms / 60000).toFixed(1)} min` : ms >= 10000 ? `${Math.round(ms / 1000)} s` : `${(ms / 1000).toFixed(1)} s`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const skipCpu = document.getElementById('skipCpu');
+try { const s = localStorage.getItem('pcmon.skipCpu'); if (s) skipCpu.checked = s === '1'; } catch (e) {}
+const hidden = e => e.harmless || (skipCpu.checked && e.cpuBusy);
+const isReal = e => !hidden(e) && (e.kind === 'stall' || e.kind === 'write');
+const isCounted = e => !hidden(e) && KINDS[e.kind];
+function el(tag, attrs = {}, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function text(parent, x, y, s, attrs = {}) { const t = el('text', { x, y, ...attrs }, parent); t.textContent = s; return t; }
+// bar with 4px rounded data-end, square at the baseline
+function colPath(x, y, w, h, roundTop) {
+  const r = Math.min(4, w / 2, h);
+  if (!roundTop || r <= 0) return `M${x},${y}h${w}v${h}h${-w}Z`;
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function barPath(x, y, w, h) {
+  const r = Math.min(4, h / 2, w);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+
+// ---------- tooltip ----------
+const tip = $('tip');
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  let x, y;
+  if (ev.clientX !== undefined && ev.type !== 'focus') { x = ev.clientX + 14; y = ev.clientY + 14; }
+  else { const r = ev.target.getBoundingClientRect(); x = r.right + 8; y = r.top; }
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  if (x + w > innerWidth - 8) x = Math.max(8, x - w - 28);
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+function bindTip(node, html) {
+  node.setAttribute('tabindex', '0');
+  node.addEventListener('mousemove', e => showTip(html(), e));
+  node.addEventListener('focus', e => showTip(html(), e));
+  node.addEventListener('mouseleave', hideTip);
+  node.addEventListener('blur', hideTip);
+}
+const tipRow = (a, b) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
+function eventTip(e) {
+  const k = KINDS[e.kind];
+  const what = e.harmless ? 'Harmless' : hidden(e) ? `${k ? k.label : e.kind} (left out: heavy CPU load)` : k ? k.label : e.kind;
+  return `<b>${what}</b> · ${fmtDT(d(e.t))}<br>` +
+    tipRow(e.kind === 'disk' ? 'Slowest drive answer' : 'Stuck for', fmtSecs(e.stuckMs)) +
+    tipRow('Likely cause', esc(e.cause)) +
+    (e.cpuMax != null ? tipRow('CPU peak', e.cpuMax + '%') : '') +
+    (e.topCpu ? `<div class="procs" style="margin-top:4px">Busiest: ${esc(e.topCpu.replace(/:\d+=/g, ' '))}</div>` : '');
+}
+
+// ---------- minute index ----------
+const minutes = []; // {t: Date, n, cpu, cpuMax, delay, disk, commit}
+for (const day of DATA.days) {
+  const base = d(day.date + 'T00:00:00');
+  for (const r of day.minutes) minutes.push({ t: new Date(base.getTime() + r[0] * 60000), n: r[1], cpu: r[2], cpuMax: r[3], delay: r[4], disk: r[5], commit: r[6], down: r[7] ?? null, up: r[8] ?? null });
+}
+const hoursBetween = (a, b) => minutes.reduce((s, m) => s + (m.t >= a && m.t < b ? m.n : 0), 0) / 3600;
+const events = DATA.events.map(e => ({ ...e, start: d(e.t) }));
+const changes = (DATA.changes || []).map(c => ({ ...c, at: d(c.t) })).sort((a, b) => a.at - b.at);
+const firstT = minutes.length ? minutes[0].t : new Date();
+const now = d(DATA.generated);
+
+// ---------- header ----------
+$('updated').textContent = `Updated ${fmtDT(now)}`;
+{
+  const last = DATA.lastSample ? d(DATA.lastSample) : null;
+  const ok = DATA.monitorRunning;
+  $('status').innerHTML = ok
+    ? `<span class="status"><span class="dot" style="background:var(--good)"></span>✓ Monitor is recording</span>`
+    : `<span class="status"><span class="dot" style="background:var(--critical)"></span>✕ Monitor is not running${last ? ` – last data ${fmtDT(last)}` : ''}</span>`;
+}
+
+// ---------- periods ----------
+const bounds = [firstT, ...changes.map(c => c.at).filter(t => t > firstT), now];
+let periods = [];
+function computePeriods() {
+periods = [];
+for (let i = 0; i < bounds.length - 1; i++) {
+  const a = bounds[i], b = bounds[i + 1];
+  const hrs = hoursBetween(a, b);
+  const evs = events.filter(e => e.start >= a && e.start < b && isReal(e));
+  const longest = evs.reduce((m, e) => Math.max(m, e.stuckMs), 0);
+  const name = i === 0 ? 'Before any changes' : `After: ${changes.find(c => c.at.getTime() === a.getTime())?.label ?? fmtDT(a)}`;
+  periods.push({ a, b, hrs, count: evs.length, rate: hrs >= 1 ? evs.length / hrs * 10 : null, longest, name });
+}
+}
+
+// ---------- tiles ----------
+function drawTiles() {
+  const cur = periods[periods.length - 1], prev = periods[periods.length - 2];
+  const dayAgo = new Date(now.getTime() - 86400000);
+  const last24 = events.filter(e => e.start >= dayAgo && isReal(e)).length;
+  const hrs24 = hoursBetween(dayAgo, now);
+  const totalHrs = hoursBetween(firstT, now);
+  let delta = '';
+  if (cur.rate != null && prev && prev.rate != null) {
+    const better = cur.rate < prev.rate;
+    delta = `<span class="${better ? 'delta-good' : 'delta-bad'}">${better ? '▼' : '▲'} from ${prev.rate.toFixed(1)}</span> before that change`;
+  }
+  const since = changes.length ? `since “${esc(changes[changes.length - 1].label)}”` : 'so far';
+  $('tiles').innerHTML = `
+    <div class="tile hero"><div class="label">Freezes per 10 hours of use, ${since}</div>
+      <div class="value">${cur.rate == null ? '–' : cur.rate.toFixed(1)}</div><div class="note">${delta || `${cur.count} freezes in ${cur.hrs.toFixed(1)} h`}</div></div>
+    <div class="tile"><div class="label">Freezes in the last 24 hours</div>
+      <div class="value">${last24}</div><div class="note">PC was on ${hrs24.toFixed(1)} h of those 24</div></div>
+    <div class="tile"><div class="label">Longest freeze ${since}</div>
+      <div class="value">${cur.longest ? fmtSecs(cur.longest) : '–'}</div><div class="note">${cur.count} freezes in ${cur.hrs.toFixed(1)} h</div></div>
+    <div class="tile"><div class="label">Monitored so far</div>
+      <div class="value">${Math.round(totalHrs)} h</div><div class="note">since ${fmtDT(firstT)}</div></div>`;
+}
+
+// ---------- period bars ----------
+function drawPeriods() {
+  const host = $('periods'); host.innerHTML = '';
+  const W = host.clientWidth, labelW = Math.min(300, W * 0.42), rowH = 44, barH = 22;
+  const H = periods.length * rowH + 4;
+  const max = Math.max(1, ...periods.map(p => p.rate ?? 0)) * 1.15;
+  const svg = el('svg', { width: W, height: H, role: 'img', 'aria-label': 'Freezes per 10 hours for each period' }, host);
+  const x0 = labelW, plotW = W - labelW - 8;
+  el('line', { x1: x0, x2: x0, y1: 0, y2: H, stroke: 'var(--axis)' }, svg);
+  periods.forEach((p, i) => {
+    const y = i * rowH + 4;
+    text(svg, 0, y + 9, p.name, { class: 'strong' });
+    text(svg, 0, y + 25, `${fmtDT(p.a)} – ${i === periods.length - 1 ? 'now' : fmtDT(p.b)}`);
+    if (p.rate == null) { text(svg, x0 + 8, y + barH / 2 + 8, 'Not enough data yet'); return; }
+    const w = Math.max(p.rate > 0 ? 3 : 0, p.rate / max * plotW);
+    const g = el('g', {}, svg);
+    el('path', { d: barPath(x0, y + 4, w, barH), fill: 'var(--series-1)' }, g);
+    el('rect', { x: x0, y, width: Math.max(w, 24), height: barH + 8, fill: 'transparent' }, g);
+    text(svg, x0 + w + 8, y + 4 + barH / 2 + 4, `${p.rate.toFixed(1)}  ·  ${p.count} in ${p.hrs.toFixed(0)} h`, { class: 'ink' });
+    bindTip(g, () => `<b>${esc(p.name)}</b>` + tipRow('Freezes per 10 h', p.rate.toFixed(1)) + tipRow('Freezes', p.count) +
+      tipRow('Hours recorded', p.hrs.toFixed(1)) + tipRow('Longest', p.longest ? fmtSecs(p.longest) : '–'));
+  });
+}
+
+// ---------- daily stacked columns ----------
+let dayRows = [];
+const computeDayRows = () => dayRows = DATA.days.slice().reverse().map(day => {   // newest day on the left
+  const a = d(day.date + 'T00:00:00'), b = new Date(a.getTime() + 86400000);
+  const evs = events.filter(e => e.start >= a && e.start < b && isCounted(e));
+  const c = { stall: 0, write: 0, disk: 0 };
+  evs.forEach(e => c[e.kind]++);
+  return { date: a, hrs: day.samples / 3600, c, total: evs.length, changes: changes.filter(x => x.at >= a && x.at < b) };
+});
+$('dayLegend').innerHTML = Object.values(KINDS).map(k => `<span><i class="sw" style="background:${k.color}"></i>${k.label}</span>`).join('');
+function drawDaily() {
+  const host = $('daily'); host.innerHTML = '';
+  const W = Math.max(host.parentElement.clientWidth, dayRows.length * 64), H = 240, top = 18, bottom = 52, left = 34;
+  const plotH = H - top - bottom, band = (W - left) / Math.max(1, dayRows.length), bw = Math.min(24, band * 0.5);
+  const maxV = Math.max(4, ...dayRows.map(r => r.total));
+  const step = maxV <= 8 ? 2 : maxV <= 20 ? 5 : maxV <= 50 ? 10 : 20;
+  const yMax = Math.ceil(maxV / step) * step;
+  const y = v => top + plotH - v / yMax * plotH;
+  const svg = el('svg', { width: W, height: H, role: 'img', 'aria-label': 'Real freezes per day by type' }, host);
+  for (let v = 0; v <= yMax; v += step) {
+    el('line', { x1: left, x2: W, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+    text(svg, left - 6, y(v) + 4, v, { 'text-anchor': 'end' });
+  }
+  dayRows.forEach((r, i) => {
+    const cx = left + band * i + band / 2, x = cx - bw / 2;
+    const g = el('g', {}, svg);
+    let acc = 0;
+    const segs = ['stall', 'write', 'disk'].filter(k => r.c[k] > 0);
+    segs.forEach((k, j) => {
+      const h = r.c[k] / yMax * plotH, yTop = y(acc + r.c[k]);
+      const gap = j < segs.length - 1 ? 2 : 0;   // 2px surface gap between stacked segments
+      el('path', { d: colPath(x, yTop + gap, bw, Math.max(0, h - gap), j === segs.length - 1), fill: KINDS[k].color }, g);
+      acc += r.c[k];
+    });
+    el('rect', { x: cx - band / 2 + 2, y: top, width: band - 4, height: plotH, fill: 'transparent' }, g);
+    if (r.total) text(svg, cx, y(r.total) - 6, r.total, { 'text-anchor': 'middle', class: 'ink' });
+    text(svg, cx, H - bottom + 18, fmtDay(r.date), { 'text-anchor': 'middle', class: 'ink' });
+    text(svg, cx, H - bottom + 33, `${r.hrs.toFixed(1)} h`, { 'text-anchor': 'middle' });
+    if (r.changes.length) {
+      const full = '◆ ' + r.changes.map(c => c.label).join(', ');
+      const fits = full.length * 6.2 < band - 8;   // otherwise the tooltip carries the change names
+      text(svg, cx, H - bottom + 48, fits ? full : `◆ ${r.changes.length} change${r.changes.length > 1 ? 's' : ''}`, { 'text-anchor': 'middle', class: 'ink' });
+    }
+    bindTip(g, () => `<b>${fmtDay(r.date)}</b> · ${r.hrs.toFixed(1)} h recorded` +
+      Object.entries(KINDS).map(([k, v]) => tipRow(v.label, r.c[k])).join('') +
+      (r.changes.length ? `<div style="margin-top:4px">◆ ${r.changes.map(c => esc(c.label)).join('<br>◆ ')}</div>` : ''));
+  });
+  $('dailyTable').innerHTML = `<table><thead><tr><th>Day</th><th class="num">Hours recorded</th>${Object.values(KINDS).map(k => `<th class="num">${k.label}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>` +
+    dayRows.map(r => `<tr><td>${fmtDay(r.date)}</td><td class="num">${r.hrs.toFixed(1)}</td>${Object.keys(KINDS).map(k => `<td class="num">${r.c[k]}</td>`).join('')}<td class="num">${r.total}</td></tr>`).join('') + '</tbody></table>';
+}
+
+// ---------- day detail ----------
+const daySel = $('daySel'), showHarmless = $('showHarmless');
+DATA.days.slice().reverse().forEach(day => { const o = document.createElement('option'); o.value = day.date; o.textContent = fmtDay(d(day.date + 'T00:00:00')); daySel.appendChild(o); });
+try { const saved = localStorage.getItem('pcmon.harmless'); if (saved) showHarmless.checked = saved === '1'; } catch (e) {}
+daySel.addEventListener('change', drawDetail);
+showHarmless.addEventListener('change', () => { try { localStorage.setItem('pcmon.harmless', showHarmless.checked ? '1' : '0'); } catch (e) {} drawDetail(); });
+$('detailLegend').innerHTML = Object.values(KINDS).map(k => `<span><i class="sw" style="background:${k.color};border-radius:50%"></i>${k.label}</span>`).join('') +
+  `<span><i class="sw ring"></i>Harmless</span><span><i class="sw" style="background:var(--wash);border:1px solid var(--grid)"></i>PC asleep or off</span>`;
+
+function drawDetail() {
+  const host = $('detail'); host.innerHTML = '';
+  const dayStr = daySel.value; if (!dayStr) return;
+  const a = d(dayStr + 'T00:00:00'), b = new Date(a.getTime() + 86400000);
+  const ms = minutes.filter(m => m.t >= a && m.t < b);
+  const evs = events.filter(e => e.start >= a && e.start < b && (isCounted(e) || showHarmless.checked || (e.cpuBusy && !e.harmless)));
+  const W = host.clientWidth, left = 46, right = 10, plotW = W - left - right;
+  const x = t => left + (t - a) / 86400000 * plotW;
+  const stripH = 30, chartH = 120, gapH = 34, axisH = 22;
+  const H = stripH + gapH + chartH + gapH + chartH + gapH + chartH + axisH;
+  const svg = el('svg', { width: W, height: H, role: 'img', 'aria-label': `Freezes, CPU load, slowest moments and network traffic on ${fmtDay(a)}` }, host);
+  const yCpu0 = stripH + gapH, yDel0 = yCpu0 + chartH + gapH, yNet0 = yDel0 + chartH + gapH, yEnd = yNet0 + chartH;
+
+  // asleep / off bands (gaps in the data, plus the parts of the day outside the recording)
+  const bands = [];
+  for (const g of DATA.gaps) { const s = d(g[0]), e = d(g[1]); if (e > a && s < b) bands.push([s < a ? a : s, e > b ? b : e]); }
+  if (ms.length) { if (ms[0].t - a > 120000) bands.push([a, ms[0].t]); const lt = ms[ms.length - 1].t; if (b - lt > 120000 && lt < now) bands.push([new Date(lt.getTime() + 60000), b < now ? b : now]); }
+  for (const [s, e] of bands) el('rect', { x: x(s), y: 0, width: Math.max(1, x(e) - x(s)), height: H - axisH, fill: 'var(--wash)' }, svg);
+
+  // hour axis + gridlines
+  for (let h = 0; h <= 24; h += 3) {
+    const xx = left + h / 24 * plotW;
+    el('line', { x1: xx, x2: xx, y1: yCpu0, y2: yCpu0 + chartH, stroke: 'var(--grid)' }, svg);
+    el('line', { x1: xx, x2: xx, y1: yDel0, y2: yDel0 + chartH, stroke: 'var(--grid)' }, svg);
+    el('line', { x1: xx, x2: xx, y1: yNet0, y2: yEnd, stroke: 'var(--grid)' }, svg);
+    text(svg, xx, H - 6, `${pad2(h % 24)}:00`, { 'text-anchor': h === 0 ? 'start' : h === 24 ? 'end' : 'middle' });
+  }
+  // change markers
+  for (const c of changes) if (c.at >= a && c.at < b) {
+    const xx = x(c.at);
+    el('line', { x1: xx, x2: xx, y1: stripH + 6, y2: yEnd, stroke: 'var(--text-secondary)', 'stroke-width': 1 }, svg);
+    text(svg, xx + 4, stripH + 20, '◆ ' + c.label, { class: 'ink' });
+  }
+
+  // line chart helper: breaks the line where there is no data
+  function lineChart(y0, h, val, yMax, ticks, fmt, title, color = 'var(--series-1)', axes = true) {
+    if (axes) {
+      text(svg, left, y0 - 8, title, { class: 'ink' });
+      ticks.forEach(v => {
+        const yy = y0 + h - Math.min(v, yMax) / yMax * h;
+        el('line', { x1: left, x2: W - right, y1: yy, y2: yy, stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+        text(svg, left - 6, yy + 4, fmt(v), { 'text-anchor': 'end' });
+      });
+    }
+    let dPath = '', prev = null;
+    for (const m of ms) {
+      const v = val(m);
+      if (v == null) { prev = null; continue; }   // no data (e.g. before network logging started)
+      const xx = x(m.t), yy = y0 + h - Math.min(v, yMax) / yMax * h;
+      dPath += (prev && m.t - prev.t <= 180000 ? 'L' : 'M') + xx.toFixed(1) + ',' + yy.toFixed(1);
+      prev = m;
+    }
+    if (dPath) el('path', { d: dPath, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  }
+  lineChart(yCpu0, chartH, m => m.cpu, 100, [0, 25, 50, 75, 100], v => v + '%', 'CPU load (average per minute)');
+  const delayCap = 10000;
+  const dMax = Math.min(delayCap, Math.max(2000, ...ms.map(m => m.delay)));
+  const dStep = dMax <= 2000 ? 500 : dMax <= 5000 ? 1000 : 2500;
+  const dTop = Math.ceil(dMax / dStep) * dStep;
+  const dTicks = []; for (let v = 0; v <= dTop; v += dStep) dTicks.push(v);
+  lineChart(yDel0, chartH, m => m.delay, dTop, dTicks, v => v >= 1000 ? (v / 1000) + ' s' : v + ' ms',
+    `Slowest moment per minute (how late the monitor got to run or save; above ${dTop >= 1000 ? dTop / 1000 + ' s' : dTop + ' ms'} is cut off)`);
+
+  // network traffic: download and upload on one Mbit/s scale
+  const netVals = ms.flatMap(m => m.down == null ? [] : [m.down, m.up]);
+  const nMax = Math.max(1, ...netVals);
+  const nStep = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(s => nMax / s <= 4) || 2500;
+  const nTop = Math.ceil(nMax / nStep) * nStep;
+  const nTicks = []; for (let v = 0; v <= nTop + 1e-9; v += nStep) nTicks.push(+v.toFixed(2));
+  lineChart(yNet0, chartH, m => m.down, nTop, nTicks, v => v + '', netVals.length ? 'Network traffic, Mbit/s (average per minute, busiest adapter)' : 'Network traffic (recorded from 5 Nov 2026 on)');
+  lineChart(yNet0, chartH, m => m.up, nTop, [], null, null, 'var(--series-2)', false);
+  [['download', 'var(--series-1)'], ['upload', 'var(--series-2)']].forEach(([lbl, col], i) => {
+    const lx = W - right - 150 + i * 80;
+    el('line', { x1: lx, x2: lx + 16, y1: yNet0 - 12, y2: yNet0 - 12, stroke: col, 'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
+    text(svg, lx + 21, yNet0 - 8, lbl, {});
+  });
+
+  // event strip
+  text(svg, left, 10, 'Freezes', { class: 'ink' });
+  el('line', { x1: left, x2: W - right, y1: 22, y2: 22, stroke: 'var(--grid)' }, svg);
+  for (const e of evs.slice().sort((p, q) => (q.harmless ? 0 : 1) - (p.harmless ? 0 : 1))) {
+    const g = el('g', {}, svg), xx = x(e.start);
+    const k = KINDS[e.kind];
+    if (hidden(e) || !k) el('circle', { cx: xx, cy: 22, r: 4, fill: 'var(--surface-1)', stroke: 'var(--text-muted)', 'stroke-width': 2 }, g);
+    else el('circle', { cx: xx, cy: 22, r: 6, fill: k.color, stroke: 'var(--surface-1)', 'stroke-width': 2 }, g);
+    el('circle', { cx: xx, cy: 22, r: 12, fill: 'transparent' }, g);
+    bindTip(g, () => eventTip(e));
+  }
+
+  // crosshair over both charts
+  const cross = el('line', { y1: yCpu0, y2: yEnd, stroke: 'var(--text-muted)', 'stroke-width': 1, visibility: 'hidden' }, svg);
+  const hit = el('rect', { x: left, y: yCpu0 - 4, width: plotW, height: yEnd - yCpu0 + 4, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', ev => {
+    if (!ms.length) return;
+    const r = svg.getBoundingClientRect();
+    const t = new Date(a.getTime() + (ev.clientX - r.left - left) / plotW * 86400000);
+    let lo = 0, hi = ms.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ms[mid].t < t) lo = mid + 1; else hi = mid; }
+    const m = (lo > 0 && Math.abs(ms[lo - 1].t - t) < Math.abs(ms[lo].t - t)) ? ms[lo - 1] : ms[lo];
+    if (Math.abs(m.t - t) > 180000) { cross.setAttribute('visibility', 'hidden'); showTip(`<b>${fmtTime(t)}</b><br>PC asleep or off, or not recorded`, ev); return; }
+    const xx = x(m.t); cross.setAttribute('x1', xx); cross.setAttribute('x2', xx); cross.setAttribute('visibility', 'visible');
+    showTip(`<b>${fmtTime(m.t)}</b>` + tipRow('CPU average / peak', `${m.cpu}% / ${m.cpuMax}%`) + tipRow('Slowest moment', m.delay >= 1000 ? fmtSecs(m.delay) : m.delay + ' ms') +
+      tipRow('Slowest drive answer', m.disk >= 1000 ? fmtSecs(m.disk) : m.disk + ' ms') + tipRow('Memory in use', m.commit + '%') +
+      (m.down != null ? tipRow('Network down / up', `${m.down} / ${m.up} Mbit/s`) : ''), ev);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+
+  // table
+  const rows = evs.slice().sort((p, q) => p.start - q.start);
+  $('eventTable').innerHTML = rows.length ? `<table><thead><tr><th>Time</th><th>What</th><th class="num">Stuck for</th><th>Likely cause</th><th>Busiest programs at that moment</th></tr></thead><tbody>` +
+    rows.map(e => {
+      const k = KINDS[e.kind];
+      const kind = e.harmless || !k ? `<span class="kind"><i class="sw ring"></i>Harmless (${esc(e.types)})</span>`
+        : hidden(e) ? `<span class="kind"><i class="sw ring"></i>${k.label} (left out)</span>`
+        : `<span class="kind"><i class="sw" style="background:${k.color};border-radius:50%"></i>${k.label}</span>`;
+      return `<tr class="${hidden(e) ? 'harmless' : ''}"><td>${fmtTimeS(e.start)}</td><td>${kind}</td><td class="num">${fmtSecs(e.stuckMs)}</td><td>${esc(e.cause)}${e.user ? ` <span class="muted">(${esc(e.user)})</span>` : ''}</td><td class="procs">${esc((e.topCpu || '').replace(/:\d+=/g, ' ').replace(/ (\d)/g, ' $1'))}</td></tr>`;
+    }).join('') + '</tbody></table>'
+    : `<p class="muted">No ${showHarmless.checked ? '' : 'real '}freezes recorded on this day.</p>`;
+}
+
+// ---------- changes ----------
+$('changes').innerHTML = changes.length ? changes.map(c => `<li><b>${fmtDT(c.at)}</b> – ${esc(c.label)}${c.detail ? `<div class="muted">${esc(c.detail)}</div>` : ''}</li>`).join('') : '<li class="muted">None yet.</li>';
+
+// ---------- sign-ins ----------
+const runs = (DATA.startupRuns || []).map(r => ({ ...r, at: d(r.t) })).sort((p, q) => q.at - p.at);
+const runSel = $('runSel');
+const fmtMB = mb => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+const fmtDur = s => s >= 60 ? `${Math.floor(s / 60)} min ${pad2(Math.round(s % 60))} s` : `${Math.round(s)} s`;
+const fmtSince = m => m >= 1440 ? `${(m / 1440).toFixed(1)} days` : m >= 60 ? `${(m / 60).toFixed(1)} h` : `${m} min`;
+const momentName = r => r.reason === 'wake' ? 'wake from sleep' : 'sign-in';
+runs.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${fmtDT(r.at)} · ${momentName(r)}${r.user ? ' · ' + r.user : ''}`; runSel.appendChild(o); });
+runSel.addEventListener('change', drawRun);
+
+function drawRun() {
+  const host = $('runChart'); host.innerHTML = '';
+  if (!runs.length) {
+    $('runFilters').style.display = 'none';
+    $('runSummary').innerHTML = '<p class="muted">Nothing recorded yet. Recording starts with the next sign-in or wake after InstallMonitor.ps1 has been run again.</p>';
+    return;
+  }
+  const r = runs[+runSel.value || 0], s = r.series || [];
+  $('runSummary').innerHTML = `<div class="stats">
+    <div class="stat"><div class="label">Busy for</div><div class="value">${r.calmAfterSec ? fmtDur(r.calmAfterSec) : 'not at all'}</div><div class="note">until CPU stayed under 50%</div></div>
+    <div class="stat"><div class="label">CPU average</div><div class="value">${r.cpuAvg}%</div><div class="note">peak ${r.cpuPeak}%</div></div>
+    <div class="stat"><div class="label">Read and written</div><div class="value">${fmtMB(r.diskMB)}</div><div class="note">all drives together</div></div>
+    <div class="stat"><div class="label">PC running since</div><div class="value">${fmtSince(r.minutesSinceBoot)}</div><div class="note">${r.minutesSinceBoot < 15 ? 'freshly started' : 'time since the last start'}</div></div></div>`;
+
+  // CPU over the 5 minutes
+  const W = host.clientWidth, left = 46, right = 10, top = 24, h = 120, H = top + h + 24;
+  const tMax = Math.max(60, ...s.map(p => p[0]));
+  const x = t => left + t / tMax * (W - left - right), y = v => top + h - Math.min(v, 100) / 100 * h;
+  const svg = el('svg', { width: W, height: H, role: 'img', 'aria-label': `CPU load after the ${momentName(r)}` }, host);
+  text(svg, left, 12, `CPU load after the ${momentName(r)}`, { class: 'ink' });
+  [0, 25, 50, 75, 100].forEach(v => {
+    el('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+    text(svg, left - 6, y(v) + 4, v + '%', { 'text-anchor': 'end' });
+  });
+  for (let t = 0; t <= tMax; t += 60) text(svg, x(t), H - 4, t ? `${t / 60} min` : '0', { 'text-anchor': t === 0 ? 'start' : x(t) > W - right - 24 ? 'end' : 'middle' });
+  if (r.calmAfterSec) {
+    const xx = x(r.calmAfterSec), flip = xx > W - 120;
+    el('line', { x1: xx, x2: xx, y1: top, y2: top + h, stroke: 'var(--text-secondary)' }, svg);
+    text(svg, flip ? xx - 4 : xx + 4, top + 12, 'calm from here', { class: 'ink', 'text-anchor': flip ? 'end' : 'start' });
+  }
+  el('path', { d: s.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(''), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  const cross = el('line', { y1: top, y2: top + h, stroke: 'var(--text-muted)', visibility: 'hidden' }, svg);
+  const hit = el('rect', { x: left, y: top - 4, width: W - left - right, height: h + 8, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', ev => {
+    if (!s.length) return;
+    const t = (ev.clientX - svg.getBoundingClientRect().left - left) / (W - left - right) * tMax;
+    const p = s.reduce((b, q) => Math.abs(q[0] - t) < Math.abs(b[0] - t) ? q : b);
+    cross.setAttribute('x1', x(p[0])); cross.setAttribute('x2', x(p[0])); cross.setAttribute('visibility', 'visible');
+    showTip(`<b>${fmtDur(p[0])} after the ${momentName(r)}</b>` + tipRow('CPU load', p[1] + '%') + tipRow('Drives', p[2] + ' MB/s'), ev);
+  });
+  hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+
+  // busiest programs
+  const progs = (r.top || []).slice(0, 12), maxCpu = Math.max(1, ...progs.map(p => p.cpuSec));
+  const budget = 'Sorted by CPU and drive use together.' + (r.cores ? ` This PC has ${r.cores} CPU threads, so 5 minutes hold ${(r.cores * 300).toLocaleString('en')} CPU seconds in total.` : '');
+  $('runTable').innerHTML = `<h2 style="margin-top:18px">Busiest programs in those 5 minutes</h2><p class="sub">${budget}</p>` +
+    `<table><thead><tr><th>Program</th><th class="num">CPU seconds</th><th style="width:22%"></th><th class="num">Read and written</th><th>Newly started?</th></tr></thead><tbody>` +
+    progs.map(p => `<tr><td>${esc(p.name)}${p.path ? `<div class="path">${esc(p.path)}</div>` : ''}</td><td class="num">${p.cpuSec.toFixed(1)}</td>` +
+      `<td><span class="meter" style="width:${Math.max(p.cpuSec > 0 ? 2 : 0, p.cpuSec / maxCpu * 100)}%"></span></td><td class="num">${fmtMB(p.diskMB)}</td>` +
+      `<td>${p.started ? `yes${p.started > 1 ? ` (${p.started} processes)` : ''}` : '<span class="muted">no</span>'}</td></tr>`).join('') + '</tbody></table>';
+
+  // what changed, boot timing, search check
+  let html = '';
+  const ch = r.changes || [], bt = r.boot || [], sf = r.searchFix || [];
+  if (ch.length) html += `<h2 style="margin-top:18px">Startup items changed since the previous time</h2><ul class="changes">` +
+    ch.map(c => `<li><b>${esc(c.what)}</b>: ${esc(c.name)} <span class="muted">(${esc(c.kind)}, ${esc(c.where)})</span><div class="path">${esc(c.cmd)}</div></li>`).join('') + '</ul>';
+  if (bt.length) html += `<h2 style="margin-top:18px">Start-up timing reported by Windows</h2><ul class="changes">` +
+    bt.map(b => b.what === 'boot'
+      ? `<li><b>${fmtDT(d(b.t))}</b>: desktop ready after ${b.untilDesktopSec} s, everything done after ${b.totalSec} s</li>`
+      : `<li>Slowed down by <b>${esc(b.name)}</b>: +${b.extraSec} s <span class="path">${esc(b.file)}</span></li>`).join('') + '</ul>';
+  if (sf.length) html += `<p style="margin-top:14px"><b>Windows Search:</b> ${sf.map(esc).join('; ')}</p>`;
+  $('runChanges').innerHTML = html;
+}
+
+function drawStartupList() {
+  const items = DATA.startupItems || [];
+  if (!items.length) { $('startupList').innerHTML = '<p class="muted">Not recorded yet.</p>'; return; }
+  const order = { 'Startup program': 0, 'Task': 1, 'Service': 2 };
+  const label = { 'Startup program': 'Program', 'Task': 'Scheduled task', 'Service': 'Service' };
+  const rows = items.slice().sort((p, q) => (order[p.kind] - order[q.kind]) || (q.enabled - p.enabled) || p.name.localeCompare(q.name));
+  $('startupList').innerHTML = `<table><thead><tr><th>Type</th><th>Starts</th><th>Name</th><th>Status</th></tr></thead><tbody>` +
+    rows.map(i => `<tr class="${i.enabled ? '' : 'off'}"><td>${label[i.kind] || esc(i.kind)}</td><td>${esc(i.kind === 'Startup program' ? 'for ' + i.where : i.where)}</td>` +
+      `<td>${esc(i.name)}<div class="path">${esc(i.cmd)}</div></td><td>${i.enabled ? 'On' : 'Off'}</td></tr>`).join('') + '</tbody></table>';
+}
+drawStartupList();
+
+function drawAll() { computePeriods(); computeDayRows(); drawTiles(); drawPeriods(); drawDaily(); drawDetail(); drawRun(); }
+skipCpu.addEventListener('change', () => { try { localStorage.setItem('pcmon.skipCpu', skipCpu.checked ? '1' : '0'); } catch (e) {} drawAll(); });
+drawAll();
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+</script>
+</body>
+</html>
