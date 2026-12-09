@@ -1,14 +1,14 @@
 <#
   InstallMonitor.ps1 - keeps HangMonitor running all the time, whichever account is in use. Run elevated:
-    pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\InstallMonitor.ps1           # install / update
-    pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\InstallMonitor.ps1 -Remove   # uninstall
+    pwsh -ExecutionPolicy Bypass -File .\InstallMonitor.ps1           # install / update
+    pwsh -ExecutionPolicy Bypass -File .\InstallMonitor.ps1 -Remove   # uninstall
 
   Creates four scheduled tasks:
-    HangMonitor-System  at boot, as SYSTEM: performance counters + STALL/WRITE/DISK, logs to C:\Users\tanel\HangMonitor\logs
+    HangMonitor-System  at boot, as SYSTEM: performance counters + STALL/WRITE/DISK, logs to .\logs
     HangMonitor-UI      at sign-in of any user, as that user: taskbar/foreground probes only,
                         logs to C:\ProgramData\HangMonitor\ui\<user>
     HangMonitor-Logon   at sign-in of any user and after waking from sleep, as SYSTEM: LogonWatch.ps1 records for 5 minutes
-                        what starts and how busy the PC is, logs to C:\Users\tanel\HangMonitor\logs\logon
+                        what starts and how busy the PC is, logs to .\logs\logon
     HangMonitor-Dashboard  every hour, as the user who runs this script (not SYSTEM, since BuildDashboard.ps1 sits in a
                         user-writable folder): rebuilds Dashboard.html
   The scripts are copied to C:\Program Files\HangMonitor (only admins can change them, since SYSTEM runs them).
@@ -17,7 +17,7 @@
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  'Please run this from a terminal opened with "Als Administrator ausführen".'; exit 1
+  'Please run this from a terminal opened with "Run as administrator".'; exit 1
 }
 
 $src     = Join-Path $PSScriptRoot 'HangMonitor.ps1'
@@ -42,6 +42,8 @@ if ($Remove) { Remove-Item $binDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $binDir, $uiRoot | Out-Null
 Copy-Item $src $bin -Force
 Copy-Item (Join-Path $PSScriptRoot 'LogonWatch.ps1'), (Join-Path $PSScriptRoot 'SearchIndex.ps1') $binDir -Force
+$cfgSrc = Join-Path $PSScriptRoot 'config.psd1'
+if (Test-Path $cfgSrc) { Copy-Item $cfgSrc $binDir -Force }   # SearchIndex.ps1 reads it from there
 # every user may write their own UI log folder (Users group = S-1-5-32-545)
 icacls $uiRoot /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
 

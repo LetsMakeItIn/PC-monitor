@@ -1,7 +1,7 @@
 <#
   AdminDiagnostics.ps1 - read-only collection of storage/driver info that requires admin rights.
-  Run from an elevated terminal:  pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\AdminDiagnostics.ps1
-  Output: C:\Users\tanel\HangMonitor\logs\admin-report.txt
+  Run from an elevated terminal:  pwsh -ExecutionPolicy Bypass -File .\AdminDiagnostics.ps1
+  Output: .\logs\admin-report.txt
 #>
 [cultureinfo]::CurrentCulture = [cultureinfo]::InvariantCulture
 $out = Join-Path $PSScriptRoot 'logs\admin-report.txt'

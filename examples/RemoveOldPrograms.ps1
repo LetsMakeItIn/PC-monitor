@@ -1,11 +1,12 @@
+# EXAMPLE - written for one specific PC (its programs, folders and uninstall GUIDs). Read it and edit the lists before running; it changes the system.
 # Removes old programs and startup entries that cost performance. Run as administrator:
-#   pwsh -NoExit -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\RemoveOldPrograms.ps1
+#   pwsh -NoExit -ExecutionPolicy Bypass -File .\examples\RemoveOldPrograms.ps1
 # Kept on purpose: Surfshark, Parallels, Logitech, Polar FlowSync, TradingView, TeamViewer, all crypto programs and wallets.
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'Please run this in an administrator terminal.' -ForegroundColor Red; return
 }
-Start-Transcript "$PSScriptRoot\logs\old-programs-remove.txt" | Out-Null
+Start-Transcript "$PSScriptRoot\..\logs\old-programs-remove.txt" | Out-Null
 
 $uninstallKeys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
 function Test-Installed($pattern) { [bool](Get-ItemProperty $uninstallKeys -ErrorAction SilentlyContinue | Where-Object DisplayName -match $pattern) }
@@ -64,5 +65,5 @@ foreach ($lnk in 'Meowcoin.lnk', 'Neoxa Core.lnk', 'Neoxa.lnk', 'Neurai.lnk') {
     }
 }
 
-Write-Host "`nDone. Log: $PSScriptRoot\logs\old-programs-remove.txt"
+Write-Host "`nDone. Log: $PSScriptRoot\..\logs\old-programs-remove.txt"
 Stop-Transcript | Out-Null

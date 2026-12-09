@@ -2,7 +2,23 @@
 
 PowerShell scripts that find out why a Windows PC freezes or feels slow, and a local dashboard that shows what they recorded. Nothing is uploaded anywhere. The dashboard is a single static HTML file.
 
-Built for one specific PC (Windows 11, PowerShell 7). Part of it is general-purpose and part is machine-specific. See [Customizing](#customizing-for-another-pc).
+Built on Windows 11 with PowerShell 7. The monitor, dashboard and diagnostics work on any PC. Per-PC values live in one optional [config file](#configuration), and one-off cleanup scripts from the original machine are kept in [`examples/`](examples/).
+
+## Quick start
+
+```powershell
+git clone https://github.com/LetsMakeItIn/PC-monitor.git
+cd PC-monitor
+
+# optional: per-PC settings and your own change log
+Copy-Item config.example.psd1 config.psd1
+Copy-Item changes.example.json changes.json
+
+# elevated PowerShell 7 terminal: install the monitor as scheduled tasks
+pwsh -ExecutionPolicy Bypass -File .\InstallMonitor.ps1
+```
+
+Let it record for a day or two, then open `Dashboard.html` (rebuilt every hour), or run `pwsh -File .\BuildDashboard.ps1 -Open`.
 
 ## Screenshots
 
@@ -76,37 +92,48 @@ pwsh -File .\BuildDashboard.ps1 -Open
 | `AdminStorportTimes.ps1` | `logs\storport-times.txt`: when each drive saw stuck I/O (events 549, 554, 557), grouped into episodes |
 | `SearchIndex.ps1` | Shows Windows Search indexer status. `-Exclude` / `-Include` change a folder, `-Guard` re-excludes the guarded folders (used by `LogonWatch.ps1`) |
 
-## Cleanup scripts (change the system, need admin)
+## System settings
 
-These **uninstall software and change system settings**. Read them before running. They were written for one machine's specific list of programs.
+| Script | What it does |
+|---|---|
+| `SystemProtection.ps1` | `-Off` disables System Restore on C: and **deletes existing restore points**; `-On` re-enables it |
+
+## Examples (change the system, need admin)
+
+[`examples/`](examples/) holds the one-off cleanup scripts the author used on their own PC. They **uninstall software and change system settings**, and the program lists, folders and uninstall GUIDs in them are specific to that machine. Use them as templates: read each script and edit its lists first.
 
 | Script | What it does |
 |---|---|
 | `RemoveOldPrograms.ps1` | Uninstalls a fixed list of old programs and startup entries |
 | `RemoveGames.ps1` | Uninstalls five named games; `-AlsoSaves` also deletes their save files |
 | `RemoveIntelSUR.ps1` | Stops, disables and uninstalls Intel Computing Improvement Program |
-| `SystemProtection.ps1` | `-Off` disables System Restore on C: and **deletes existing restore points**; `-On` re-enables it |
 | `AdminFixes.ps1` | Runs `SystemProtection.ps1 -Off` and the Intel uninstall in one go |
+
+## Configuration
+
+Per-PC values go in `config.psd1`, which is git-ignored. Copy [`config.example.psd1`](config.example.psd1) to `config.psd1` and edit it. Without it, everything still works with defaults.
+
+| Setting | Used by | Purpose |
+|---|---|---|
+| `SearchExcludedFolders` | `SearchIndex.ps1` | Folders kept out of the Windows Search index (big sync or backup folders). The monitor's own `logs\` folder is always excluded. |
+| `StorportPorts` | `AdminStorportTimes.ps1` | Names the drive behind each StorPort port number. Unlisted ports show as `port N`. |
+
+After changing the config, run `InstallMonitor.ps1` again so the scheduled tasks pick up the copy in `C:\Program Files\HangMonitor`.
 
 ## `changes.json`
 
-A log of the fixes applied to the PC, each with a timestamp, label and detail. `BuildDashboard.ps1` draws them on the dashboard timeline so you can see whether a fix changed anything.
+A log of the fixes you apply to your PC, each with a timestamp, label and detail. `BuildDashboard.ps1` draws them on the dashboard timeline and the "Did the fixes work?" chart, so you can see whether a fix changed anything. Start from [`changes.example.json`](changes.example.json). The file is git-ignored, and the dashboard builds fine without it.
 
 ```json
 { "t": "2026-11-02T23:34:00", "label": "System Protection off", "detail": "…" }
 ```
-
-## Customizing for another PC
-
-Several scripts contain values from the original machine. Edit them before use:
-
-- **Paths:** usage comments and `SearchIndex.ps1` (the `$guarded` list) refer to the original install folder and user profile.
-- **Drive labels:** `AdminStorportTimes.ps1` maps StorPort port numbers to named drives. Adjust the `$ports` table.
-- **Program and game lists:** `RemoveOldPrograms.ps1`, `RemoveGames.ps1` and `RemoveIntelSUR.ps1` hard-code names, folders and uninstall GUIDs.
-- **Language:** a few messages are in German, because of the original Windows language.
 
 ## Requirements
 
 - Windows 10 or 11
 - [PowerShell 7](https://github.com/PowerShell/PowerShell) (`pwsh`)
 - Administrator rights for installing, diagnostics and cleanup
+
+## License
+
+[MIT](LICENSE)

@@ -1,11 +1,14 @@
 <#
   AdminStorportTimes.ps1 - lists when the storage driver saw very slow / stuck I/O, per drive. Read-only.
-  Run elevated:  pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\AdminStorportTimes.ps1
-  Output: C:\Users\tanel\HangMonitor\logs\storport-times.txt
+  Run elevated:  pwsh -ExecutionPolicy Bypass -File .\AdminStorportTimes.ps1
+  Output: .\logs\storport-times.txt
 #>
 [cultureinfo]::CurrentCulture = [cultureinfo]::InvariantCulture
 $out = Join-Path $PSScriptRoot 'logs\storport-times.txt'
-$ports = @{ '1' = 'C: WD SN750'; '2' = 'E: WD SN770'; '3' = 'D: Samsung T7 (USB)'; '5' = 'Bitdefender virtual disk' }
+# Port number -> drive label, from StorportPorts in config.psd1 (see config.example.psd1). Unlabelled ports show as "port N".
+$cfgFile = Join-Path $PSScriptRoot 'config.psd1'
+$ports = if (Test-Path $cfgFile) { (Import-PowerShellDataFile $cfgFile).StorportPorts } else { $null }
+if (-not $ports) { $ports = @{} }
 
 & {
   "Generated $(Get-Date)"

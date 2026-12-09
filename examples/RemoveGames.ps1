@@ -1,12 +1,13 @@
+# EXAMPLE - written for one specific PC (its programs, folders and uninstall GUIDs). Read it and edit the lists before running; it changes the system.
 # Removes five games and their Apps-list entries. Run as administrator.
-#   pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\RemoveGames.ps1             (keeps save games)
-#   pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\RemoveGames.ps1 -AlsoSaves  (deletes saves too)
+#   pwsh -ExecutionPolicy Bypass -File .\examples\RemoveGames.ps1             (keeps save games)
+#   pwsh -ExecutionPolicy Bypass -File .\examples\RemoveGames.ps1 -AlsoSaves  (deletes saves too)
 param([switch]$AlsoSaves)
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'Please run this in an administrator terminal.' -ForegroundColor Red; return
 }
-Start-Transcript "$PSScriptRoot\logs\games-remove.txt" | Out-Null
+Start-Transcript "$PSScriptRoot\..\logs\games-remove.txt" | Out-Null
 # .NET registry API, because PowerShell's registry paths can't handle the ':' in "Lust Theory: Season 1"
 $uninst = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', $true)
 function Test-Entry($name) { $uninst.GetSubKeyNames() -contains $name }

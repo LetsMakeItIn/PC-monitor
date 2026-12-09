@@ -1,16 +1,17 @@
+# EXAMPLE - written for one specific PC (its programs, folders and uninstall GUIDs). Read it and edit the lists before running; it changes the system.
 <#
   RemoveIntelSUR.ps1 - removes "Intel(R) Computing Improvement Program" (Intel SUR / QUEENCREEK). Run elevated:
-    pwsh -ExecutionPolicy Bypass -File C:\Users\tanel\HangMonitor\RemoveIntelSUR.ps1
+    pwsh -ExecutionPolicy Bypass -File .\examples\RemoveIntelSUR.ps1
   1. Stops and disables its services and processes (the uninstaller hangs while they run).
   2. Runs the MSI uninstall (max 10 min, verbose log in logs\intel-msi.log).
   Even if step 2 fails, the services stay disabled, so the program no longer runs.
   Output: logs\intel-remove.txt
 #>
-$logs = Join-Path $PSScriptRoot 'logs'
+$logs = Join-Path $PSScriptRoot '..\logs'
 Start-Transcript -Path (Join-Path $logs 'intel-remove.txt') -Force | Out-Null
 try {
   if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    'NOT ELEVATED - run from a terminal opened with "Als Administrator ausführen".'; return
+    'NOT ELEVATED - run from a terminal opened with "Run as administrator".'; return
   }
 
   "=== 1. Stop and disable Intel SUR services ==="

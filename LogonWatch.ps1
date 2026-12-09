@@ -29,8 +29,8 @@ $woke = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Mic
 $reason = if ($woke) { 'wake' } else { 'sign-in' }
 $bootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
 
-# Windows Search lost the CrossDevice exclusion once (seen 03.11); put it back right away if that happens again
-$searchFix = @(try { & (Join-Path $PSScriptRoot 'SearchIndex.ps1') -Guard } catch { "search check failed: $($_.Exception.Message)" })
+# Windows Search once re-added a folder that had been excluded from the index; put the exclusions back right away if that happens again
+$searchFix = @(try { & (Join-Path $PSScriptRoot 'SearchIndex.ps1') -Guard -LogsDir (Split-Path $OutDir) } catch { "search check failed: $($_.Exception.Message)" })
 
 # ---------- sample processes ----------
 function Get-Snapshot {

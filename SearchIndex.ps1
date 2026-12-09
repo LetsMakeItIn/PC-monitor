@@ -5,8 +5,12 @@
     pwsh -File SearchIndex.ps1 -Include C:\path\      # undo: index it again
     pwsh -File SearchIndex.ps1 -Guard                 # re-exclude the folders below if they are back in the index (used by LogonWatch.ps1)
 #>
-param([string]$Exclude, [string]$Include, [int]$Samples = 10, [switch]$Guard)
-$guarded = 'C:\Users\tanel\CrossDevice', 'C:\Users\tanel\HangMonitor\logs'
+param([string]$Exclude, [string]$Include, [int]$Samples = 10, [switch]$Guard, [string]$LogsDir)
+# Folders to keep out of the index: the monitor's own logs plus SearchExcludedFolders from config.psd1 (see config.example.psd1).
+$cfgFile = Join-Path $PSScriptRoot 'config.psd1'
+$cfg = if (Test-Path $cfgFile) { Import-PowerShellDataFile $cfgFile } else { @{} }
+if (-not $LogsDir) { $LogsDir = Join-Path $PSScriptRoot 'logs' }
+$guarded = @($cfg.SearchExcludedFolders) + $LogsDir | Where-Object { $_ }
 
 Add-Type @'
 using System;
@@ -78,6 +82,6 @@ if ($Exclude -or $Include) {
 }
 
 [SI.Idx]::Status()
-foreach ($p in 'C:\Users\tanel\CrossDevice\S25 von Tanel', 'C:\Users\tanel\Documents') { "In index scope: $([SI.Idx]::InScope($p))  $p" }
+foreach ($p in ($guarded + (Join-Path $env:USERPROFILE 'Documents'))) { "In index scope: $([SI.Idx]::InScope($p))  $p" }
 "Currently indexing (sampled every 0.5 s):"
 1..$Samples | ForEach-Object { "  $([SI.Idx]::Current())"; Start-Sleep -Milliseconds 500 }

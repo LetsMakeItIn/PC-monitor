@@ -1,7 +1,7 @@
 <#
   BuildDashboard.ps1 - turns the monitor logs into Dashboard.html (a single local page, nothing is uploaded).
-    pwsh -File C:\Users\tanel\HangMonitor\BuildDashboard.ps1          # rebuild
-    pwsh -File C:\Users\tanel\HangMonitor\BuildDashboard.ps1 -Open    # rebuild and open in the browser
+    pwsh -File .\BuildDashboard.ps1          # rebuild
+    pwsh -File .\BuildDashboard.ps1 -Open    # rebuild and open in the browser
   Inputs:  logs\samples-*.csv, logs\events.log, C:\ProgramData\HangMonitor\ui\*\events.log (if present),
            changes.json (list of fixes we made), Windows event log (sleep/wake, shadow copies, sign-ins)
   Completed days are cached in logs\dashboard-cache so a rebuild only re-reads today's file.
