@@ -4,6 +4,22 @@ PowerShell scripts that find out why a Windows PC freezes or feels slow, and a l
 
 Built for one specific PC (Windows 11, PowerShell 7). Part of it is general-purpose and part is machine-specific. See [Customizing](#customizing-for-another-pc).
 
+## Screenshots
+
+The dashboard (`Dashboard.html`) is one local page with no server.
+
+**Overview: did each fix reduce the freezes?**
+
+![Dashboard overview with freeze rate and a bar per fix](docs/screenshots/01-overview.png)
+
+**Freezes per day**, split into PC stuck, writes held and drive slow:
+
+![Bar chart of freezes per day](docs/screenshots/02-freezes-per-day.png)
+
+**One day in detail**: CPU, timing and network charts, plus each freeze with its likely cause and the busiest programs at that moment:
+
+![CPU, timing and network charts for one day with a table of freeze events](docs/screenshots/03-one-day-detail.png)
+
 ## How it works
 
 ```
